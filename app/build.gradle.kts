@@ -4,7 +4,7 @@ plugins {
 }
 
 // Bump ONLY this when you release (tag the GitHub release with the same number, e.g. v1.0.1)
-val appVersionName = "1.0.0"
+val appVersionName = "1.0.1"
 
 val releaseStoreFile = providers.environmentVariable("AIRSHARE_RELEASE_STORE_FILE").orNull
 val releaseStorePassword = providers.environmentVariable("AIRSHARE_RELEASE_STORE_PASSWORD").orNull
