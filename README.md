@@ -26,3 +26,16 @@ Package `com.mux.android.airshare` - Version `1.0.0`
 ## Build
 Open in Android Studio, or `gradle assembleDebug` (Gradle 8.9, JDK 17). CI: `.github/workflows/build.yml`.
 Updates are read from GitHub releases of `mahfuz0712/AirShare` (edit `AppInfo.kt`).
+
+### Signed release APK from GitHub Actions
+In the repository, open **Settings > Secrets and variables > Actions > New repository secret** and add:
+
+- `AIRSHARE_KEYSTORE_BASE64`: Base64-encoded contents of your release `.jks`/`.keystore` file.
+- `AIRSHARE_KEYSTORE_PASSWORD`: Keystore password.
+- `AIRSHARE_KEY_ALIAS`: The signing key alias.
+- `AIRSHARE_KEY_PASSWORD`: The signing key password.
+
+Create and safely back up a release keystore before configuring these secrets; keep the keystore and its passwords out of the repository. On Windows PowerShell, copy the Base64 value with:
+`[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\release.jks")) | Set-Clipboard`
+
+In **Actions > Build Android APK > Run workflow**, select `release` to build a signed release APK. Before pushing a version tag such as `v1.0.1`, update `appVersionName` in `app/build.gradle.kts` to the same version. The tag also triggers a release build. Download the APK from that run's **Artifacts**; a tag build does not publish a GitHub Release automatically.

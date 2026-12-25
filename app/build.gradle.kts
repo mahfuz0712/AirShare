@@ -6,6 +6,17 @@ plugins {
 // Bump ONLY this when you release (tag the GitHub release with the same number, e.g. v1.0.1)
 val appVersionName = "1.0.0"
 
+val releaseStoreFile = providers.environmentVariable("AIRSHARE_RELEASE_STORE_FILE").orNull
+val releaseStorePassword = providers.environmentVariable("AIRSHARE_RELEASE_STORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("AIRSHARE_RELEASE_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("AIRSHARE_RELEASE_KEY_PASSWORD").orNull
+val hasReleaseSigning = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.mux.android.airshare"
     compileSdk = 34
@@ -31,9 +42,23 @@ android {
         }
     }
 
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = requireNotNull(releaseStorePassword)
+                keyAlias = requireNotNull(releaseKeyAlias)
+                keyPassword = requireNotNull(releaseKeyPassword)
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
