@@ -3,8 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Bump ONLY this when you release (tag the GitHub release with the same number, e.g. v1.0.1)
-val appVersionName = "1.0.1"
+// The version comes only from metadata.json. Raise it there and push to main to release.
+val appVersionName = (groovy.json.JsonSlurper().parseText(
+    providers.fileContents(rootProject.layout.projectDirectory.file("metadata.json")).asText.get()
+) as Map<*, *>)["version"] as String
 
 val releaseStoreFile = providers.environmentVariable("AIRSHARE_RELEASE_STORE_FILE").orNull
 val releaseStorePassword = providers.environmentVariable("AIRSHARE_RELEASE_STORE_PASSWORD").orNull

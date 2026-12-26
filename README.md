@@ -3,7 +3,7 @@
 Sci-fi HUD styled **offline file sharing** for Android 5.0 (API 21) and newer - ShareIt style, not LocalSend style:
 the two phones do **not** need to be on the same Wi-Fi network (or any network). Both just run Air Share.
 
-Package `com.mux.android.airshare` - Version `1.0.0`
+Package `com.mux.android.airshare` - Version: see `metadata.json`
 
 ## How it works
 - Built on Google **Nearby Connections**: phones find each other over **Bluetooth / BLE**, then Android moves the
@@ -38,4 +38,4 @@ In the repository, open **Settings > Secrets and variables > Actions > New repos
 Create and safely back up a release keystore before configuring these secrets; keep the keystore and its passwords out of the repository. On Windows PowerShell, copy the Base64 value with:
 `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\release.jks")) | Set-Clipboard`
 
-In **Actions > Build Android APK > Run workflow**, select `release` to build a signed release APK. Before pushing a version tag such as `v1.0.1`, update `appVersionName` in `app/build.gradle.kts` to the same version. The tag also triggers a release build. Download the APK from that run's **Artifacts**; a tag build does not publish a GitHub Release automatically.
+In **Actions > Build Android APK > Run workflow**, select `release` to build a signed release APK. **Automatic release:** raise `version` in `metadata.json` and push to `main`. If no tag with that version exists, the workflow builds a signed release, creates the tag (no `v`) and publishes a GitHub Release with `airShare-arm64-v8a-<version>.apk`. Other pushes and pull requests only build debug.

@@ -1,6 +1,6 @@
 package com.mux.android.airshare
 
-/** Edit these values. The app version itself comes from app/build.gradle.kts (appVersionName). */
+/** Edit these values. The app version itself comes from metadata.json. */
 object AppInfo {
     const val NAME = "Air Share"
     const val AUTHOR = "Mohammad Mahfuz Rahman"

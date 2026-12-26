@@ -3,7 +3,6 @@ name: Build Android APK
 on:
   push:
     branches: [ main, master ]
-    tags: [ "v*" ]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -22,17 +21,30 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.release.outputs.publish }}
+      version: ${{ steps.release.outputs.version }}
+    env:
+      BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check tag matches app version
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+      # A push to main with a version in metadata.json that has no tag yet is a new release.
+      - name: Check for a new version
+        id: release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          version="$(sed -n 's/^val appVersionName = "\(.*\)"/\1/p' app/build.gradle.kts)"
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match appVersionName $version" >&2
-            exit 1
-          fi
+          version=$(jq -er .version metadata.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Version must look like 1.2.3"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          status=0
+          git ls-remote --exit-code --tags origin "refs/tags/$version" > /dev/null || status=$?
+          case "$status" in
+            0) echo "Tag $version already exists: debug build only." ;;
+            2) echo "publish=true" >> "$GITHUB_OUTPUT"
+               echo "BUILD_TYPE=release" >> "$GITHUB_ENV" ;;
+            *) echo "::error::Could not read the repository tags."; exit 1 ;;
+          esac
 
       - uses: actions/setup-java@v4
         with:
@@ -54,7 +66,7 @@ jobs:
           gradle-version: "8.9"
 
       - name: Prepare release signing
-        if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.build_type == 'release')
+        if: env.BUILD_TYPE == 'release'
         env:
           KEYSTORE_BASE64: ${{ secrets.AIRSHARE_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.AIRSHARE_KEYSTORE_PASSWORD }}
@@ -72,38 +84,41 @@ jobs:
           echo "AIRSHARE_RELEASE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Build debug APK
-        if: (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/v')) || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.build_type == 'debug')
+        if: env.BUILD_TYPE != 'release'
         run: gradle assembleDebug --stacktrace
 
       - name: Build release APK
-        if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.build_type == 'release')
+        if: env.BUILD_TYPE == 'release'
         run: gradle assembleRelease --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AirShare-${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.build_type == 'release') && 'release' || 'debug' }}-apk
+          name: AirShare-${{ env.BUILD_TYPE }}-apk
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
 
   publish:
     needs: build
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    concurrency: release-${{ needs.build.outputs.version }}
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: AirShare-release-apk
           path: apk
 
-      - name: Create GitHub Release
+      - name: Tag and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          file="$(find apk -name '*.apk' | head -n 1)"
-          cp "$file" "AirShare-${GITHUB_REF_NAME#v}.apk"
-          gh release create "$GITHUB_REF_NAME" "AirShare-${GITHUB_REF_NAME#v}.apk" \
-            --repo "$GITHUB_REPOSITORY" --title "Air Share $GITHUB_REF_NAME" --generate-notes
+          file="airShare-arm64-v8a-$VERSION.apk"
+          cp "$(find apk -name '*.apk' | head -n 1)" "$file"
+          gh release create "$VERSION" "$file" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Air Share Stable" --generate-notes
