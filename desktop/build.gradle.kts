@@ -43,7 +43,7 @@ compose.desktop {
                 upgradeUuid = "7c9a35a8-60b7-4c8a-9c47-6f4b8a2a1d30"
             }
             linux {
-                packageName = "airshare"
+                packageName = "com.mux.linux.airshare"
                 debMaintainer = "mahfuz0712"
             }
         }
