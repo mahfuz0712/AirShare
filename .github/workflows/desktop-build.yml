@@ -5,10 +5,12 @@ on:
     branches: [main, master]
     paths:
       - "desktop/**"
+      - "metadata.json"
       - ".github/workflows/desktop-build.yml"
   pull_request:
     paths:
       - "desktop/**"
+      - "metadata.json"
       - ".github/workflows/desktop-build.yml"
   workflow_dispatch:
 
@@ -23,22 +25,33 @@ jobs:
       matrix:
         include:
           - os: windows-latest
+            platform: windows
             task: packageMsi
-            artifact: AirShare-Windows-msi
+            artifact: AirShare-Windows
+            extension: msi
             files: desktop/build/compose/binaries/main/msi/*.msi
           - os: macos-latest
+            platform: macos
             task: packageDmg
-            artifact: AirShare-macOS-dmg
+            artifact: AirShare-macOS
+            extension: dmg
             files: desktop/build/compose/binaries/main/dmg/*.dmg
           - os: ubuntu-latest
+            platform: linux
             task: packageDeb
-            artifact: AirShare-Linux-deb
+            artifact: AirShare-Linux
+            extension: deb
             files: desktop/build/compose/binaries/main/deb/*.deb
 
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: echo "version=$(jq -er .version metadata.json)" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -54,10 +67,91 @@ jobs:
       - name: Build native package
         run: gradle -p desktop ${{ matrix.task }} --stacktrace
 
-      - name: Upload package
+      - name: Rename package with platform and metadata version
+        shell: bash
+        run: |
+          source_file=$(find desktop/build/compose/binaries/main -type f -name "*.${{ matrix.extension }}" | head -n 1)
+          test -n "$source_file"
+          mkdir -p dist
+          cp "$source_file" "dist/airShare-${{ matrix.platform }}-${{ steps.version.outputs.version }}.${{ matrix.extension }}"
+
+      - name: Upload unsigned CI package
+        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.files }}
+          name: ${{ matrix.artifact }}-unsigned
+          path: dist/*
           if-no-files-found: error
           retention-days: 14
+
+      - name: Sign Windows installer
+        if: matrix.platform == 'windows' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.AIRSHARE_WINDOWS_CERTIFICATE_BASE64 }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.AIRSHARE_WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_BASE64) -or [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
+            throw "Windows signing secrets are required for desktop releases."
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP "airshare-windows-signing.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64))
+          $installer = Get-ChildItem dist -Filter "*.msi" | Select-Object -First 1
+          $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
+          & $signtool sign /fd SHA256 /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $installer.FullName
+          if ($LASTEXITCODE -ne 0) { throw "Windows MSI signing failed." }
+
+      - name: Sign Linux package
+        if: matrix.platform == 'linux' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.AIRSHARE_LINUX_GPG_PRIVATE_KEY }}
+          LINUX_GPG_PASSPHRASE: ${{ secrets.AIRSHARE_LINUX_GPG_PASSPHRASE }}
+        run: |
+          if [ -z "$LINUX_GPG_PRIVATE_KEY" ] || [ -z "$LINUX_GPG_PASSPHRASE" ]; then
+            echo "::error::Linux GPG signing secrets are required for desktop releases."
+            exit 1
+          fi
+          sudo apt-get update
+          sudo apt-get install -y dpkg-sig
+          printf '%s' "$LINUX_GPG_PRIVATE_KEY" | gpg --batch --import
+          deb=$(find dist -name '*.deb' -print -quit)
+          dpkg-sig --sign builder --gpg-options "--batch --pinentry-mode loopback --passphrase $LINUX_GPG_PASSPHRASE" "$deb"
+          dpkg-sig --verify "$deb"
+
+      - name: Sign and notarize macOS package
+        if: matrix.platform == 'macos' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          MACOS_CERTIFICATE_BASE64: ${{ secrets.AIRSHARE_MACOS_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.AIRSHARE_MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.AIRSHARE_MACOS_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.AIRSHARE_APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.AIRSHARE_APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.AIRSHARE_APPLE_TEAM_ID }}
+        run: |
+          for value in "$MACOS_CERTIFICATE_BASE64" "$MACOS_CERTIFICATE_PASSWORD" "$MACOS_SIGNING_IDENTITY" "$APPLE_ID" "$APPLE_APP_SPECIFIC_PASSWORD" "$APPLE_TEAM_ID"; do
+            if [ -z "$value" ]; then echo "::error::All Apple signing and notarization secrets are required."; exit 1; fi
+          done
+          KEYCHAIN="$RUNNER_TEMP/airshare-signing.keychain-db"
+          CERT="$RUNNER_TEMP/airshare-signing.p12"
+          echo "$MACOS_CERTIFICATE_BASE64" | base64 --decode > "$CERT"
+          security create-keychain -p "$MACOS_CERTIFICATE_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$MACOS_CERTIFICATE_PASSWORD" "$KEYCHAIN"
+          security import "$CERT" -P "$MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN"
+          security find-identity -v -p codesigning "$KEYCHAIN"
+          APP=$(find desktop/build/compose/binaries/main -name "AirShare.app" -type d -print -quit)
+          if [ -z "$APP" ]; then echo "::error::Compose Desktop app bundle not found for signing."; exit 1; fi
+          codesign --force --deep --options runtime --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          xcrun notarytool submit "$(find dist -name '*.dmg' -print -quit)" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+          xcrun stapler staple "$(find dist -name '*.dmg' -print -quit)"
+
+      - name: Upload signed release package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}-signed
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
