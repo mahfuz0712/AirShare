@@ -2,25 +2,47 @@
 
 Standalone Kotlin/JVM + Compose Desktop application for Windows, macOS and Linux.
 
-## Build locally
+## Version and platform identity
 
-Use JDK 17 and Gradle 8.7 or newer:
+The desktop version is read directly from the repository-root `metadata.json`. Android and desktop therefore share one version source.
 
+Platform identifiers follow the Android application ID pattern `com.mux.android.airshare`:
+- Windows: `com.mux.windows.airshare` (stable MSI upgrade identity is configured separately).
+- macOS: `com.mux.macos.airshare` (macOS bundle identifier).
+- Linux: `com.mux.linux.airshare` (Debian package identifier).
+
+Release asset names:
+- `airShare-windows-<version>.msi`
+- `airShare-macos-<version>.dmg`
+- `airShare-linux-<version>.deb`
+
+## Signed releases — required GitHub Actions secrets
+
+Pull requests and ordinary code pushes produce unsigned CI artifacts. When `metadata.json` changes on `main`, all three release packages must pass signing before they are uploaded to the GitHub Release. A missing certificate/key or failed signature stops the release.
+
+### Windows Authenticode
+- `AIRSHARE_WINDOWS_CERTIFICATE_BASE64`: Base64-encoded code-signing PFX certificate.
+- `AIRSHARE_WINDOWS_CERTIFICATE_PASSWORD`: PFX password.
+
+### macOS Developer ID and notarization
+- `AIRSHARE_MACOS_CERTIFICATE_BASE64`: Base64-encoded Developer ID Application certificate in P12 format.
+- `AIRSHARE_MACOS_CERTIFICATE_PASSWORD`: P12 password.
+- `AIRSHARE_MACOS_SIGNING_IDENTITY`: exact Developer ID Application identity.
+- `AIRSHARE_APPLE_ID`: Apple Developer account email.
+- `AIRSHARE_APPLE_APP_SPECIFIC_PASSWORD`: Apple app-specific password.
+- `AIRSHARE_APPLE_TEAM_ID`: Apple Developer Team ID.
+
+### Linux package signature
+- `AIRSHARE_LINUX_GPG_PRIVATE_KEY`: armored GPG private signing key.
+- `AIRSHARE_LINUX_GPG_PASSPHRASE`: GPG key passphrase.
+
+Linux DEB package signatures are made with dpkg-sig/GPG. Publish the matching public GPG key so users can verify downloaded packages. macOS notarization requires an eligible Apple Developer account and Developer ID credentials. Windows signing requires a trusted Authenticode code-signing certificate for normal SmartScreen reputation.
+
+## Local build
+
+Use JDK 17 and Gradle 8.9:
 - Windows: `gradle -p desktop packageMsi`
 - macOS: `gradle -p desktop packageDmg`
 - Linux: `gradle -p desktop packageDeb`
 
-Native packaging must run on its matching operating system. GitHub Actions does this with a three-OS matrix.
-
-## Architecture status
-
-This is the first desktop application foundation, not a completed SHAREit-compatible transport implementation.
-
-The intended transport priority is:
-
-1. Bluetooth discovery.
-2. Wi-Fi Direct / platform Wi-Fi P2P for bulk transfer.
-3. A temporary hotspot fallback when direct P2P is unavailable.
-4. Existing LAN as an optional fallback only.
-
-The desktop source currently contains the UI shell and shared transport contracts. Native Bluetooth and Wi-Fi P2P adapters, secure pairing, file picker, transfer protocol integration and end-to-end tests remain to be implemented. Platform capabilities differ: Windows, Linux and macOS need separate adapters even though the Kotlin protocol and UI can be shared.
+The desktop UI foundation is not yet a completed P2P transfer client. Native Bluetooth discovery, Wi-Fi Direct/platform P2P adapters, hotspot fallback, secure pairing and end-to-end transfer remain future implementation work.
