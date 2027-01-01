@@ -1,0 +1,306 @@
+// !$*UTF8*$!
+{
+	"archiveVersion" = "1";
+	"classes" = {
+	};
+	"objectVersion" = "77";
+	"objects" = {
+		"A10000000000000000000001" = {
+			"isa" = "PBXFileSystemSynchronizedRootGroup";
+			"path" = "AirShare";
+			"sourceTree" = "<group>";
+		};
+		"A10000000000000000000002" = {
+			"isa" = "PBXFileSystemSynchronizedRootGroup";
+			"path" = "AirShareTests";
+			"sourceTree" = "<group>";
+		};
+		"A10000000000000000000003" = {
+			"isa" = "PBXFileReference";
+			"explicitFileType" = "wrapper.application";
+			"path" = "AirShare.app";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"A10000000000000000000004" = {
+			"isa" = "PBXFileReference";
+			"explicitFileType" = "wrapper.cfbundle";
+			"path" = "AirShareTests.xctest";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"A10000000000000000000005" = {
+			"isa" = "PBXGroup";
+			"children" = (
+				"A10000000000000000000003",
+				"A10000000000000000000004",
+			);
+			"name" = "Products";
+			"sourceTree" = "<group>";
+		};
+		"A10000000000000000000006" = {
+			"isa" = "PBXGroup";
+			"children" = (
+				"A10000000000000000000001",
+				"A10000000000000000000002",
+				"A10000000000000000000005",
+			);
+			"sourceTree" = "<group>";
+		};
+		"A10000000000000000000014" = {
+			"isa" = "PBXShellScriptBuildPhase";
+			"buildActionMask" = "2147483647";
+			"name" = "Apply version";
+			"files" = (
+			);
+			"inputPaths" = (
+				"$(SRCROOT)/../metadata.json",
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			"outputPaths" = (
+			);
+			"alwaysOutOfDate" = "1";
+			"runOnlyForDeploymentPostprocessing" = "0";
+			"shellPath" = "/bin/sh";
+			"shellScript" = "/bin/sh \"$SRCROOT/apply-version.sh\"\n";
+		};
+		"A1000000000000000000001E" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Debug";
+			"buildSettings" = {
+				"SDKROOT" = "iphoneos";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"SWIFT_VERSION" = "5.0";
+				"CLANG_ENABLE_MODULES" = "YES";
+				"ENABLE_USER_SCRIPT_SANDBOXING" = "NO";
+				"ONLY_ACTIVE_ARCH" = "YES";
+				"ENABLE_TESTABILITY" = "YES";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "DEBUG";
+				"DEBUG_INFORMATION_FORMAT" = "dwarf";
+			};
+		};
+		"A1000000000000000000001F" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Release";
+			"buildSettings" = {
+				"SDKROOT" = "iphoneos";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"SWIFT_VERSION" = "5.0";
+				"CLANG_ENABLE_MODULES" = "YES";
+				"ENABLE_USER_SCRIPT_SANDBOXING" = "NO";
+				"SWIFT_COMPILATION_MODE" = "wholemodule";
+				"DEBUG_INFORMATION_FORMAT" = "dwarf-with-dsym";
+				"VALIDATE_PRODUCT" = "YES";
+			};
+		};
+		"A10000000000000000000020" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = (
+				"A1000000000000000000001E",
+				"A1000000000000000000001F",
+			);
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+		};
+		"A10000000000000000000028" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Debug";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "$(TARGET_NAME)";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.mux.ios.airshare";
+				"INFOPLIST_FILE" = "Info.plist";
+				"GENERATE_INFOPLIST_FILE" = "NO";
+				"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
+				"LD_RUNPATH_SEARCH_PATHS" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+			};
+		};
+		"A10000000000000000000029" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Release";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "$(TARGET_NAME)";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.mux.ios.airshare";
+				"INFOPLIST_FILE" = "Info.plist";
+				"GENERATE_INFOPLIST_FILE" = "NO";
+				"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
+				"LD_RUNPATH_SEARCH_PATHS" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+			};
+		};
+		"A1000000000000000000002A" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = (
+				"A10000000000000000000028",
+				"A10000000000000000000029",
+			);
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+		};
+		"A10000000000000000000032" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Debug";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "$(TARGET_NAME)";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.mux.ios.airshare.tests";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"BUNDLE_LOADER" = "$(TEST_HOST)";
+				"TEST_HOST" = "$(BUILT_PRODUCTS_DIR)/AirShare.app/AirShare";
+			};
+		};
+		"A10000000000000000000033" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Release";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "$(TARGET_NAME)";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.mux.ios.airshare.tests";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"BUNDLE_LOADER" = "$(TEST_HOST)";
+				"TEST_HOST" = "$(BUILT_PRODUCTS_DIR)/AirShare.app/AirShare";
+			};
+		};
+		"A10000000000000000000034" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = (
+				"A10000000000000000000032",
+				"A10000000000000000000033",
+			);
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+		};
+		"A1000000000000000000000A" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"A1000000000000000000000B" = {
+			"isa" = "PBXFrameworksBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"A1000000000000000000000C" = {
+			"isa" = "PBXResourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"A1000000000000000000003C" = {
+			"isa" = "PBXNativeTarget";
+			"name" = "AirShare";
+			"productName" = "AirShare";
+			"productReference" = "A10000000000000000000003";
+			"productType" = "com.apple.product-type.application";
+			"buildConfigurationList" = "A1000000000000000000002A";
+			"buildPhases" = (
+				"A1000000000000000000000A",
+				"A1000000000000000000000B",
+				"A1000000000000000000000C",
+				"A10000000000000000000014",
+			);
+			"buildRules" = (
+			);
+			"dependencies" = (
+			);
+			"fileSystemSynchronizedGroups" = (
+				"A10000000000000000000001",
+			);
+		};
+		"A1000000000000000000003E" = {
+			"isa" = "PBXContainerItemProxy";
+			"containerPortal" = "A10000000000000000000046";
+			"proxyType" = "1";
+			"remoteGlobalIDString" = "A1000000000000000000003C";
+			"remoteInfo" = "AirShare";
+		};
+		"A1000000000000000000003F" = {
+			"isa" = "PBXTargetDependency";
+			"target" = "A1000000000000000000003C";
+			"targetProxy" = "A1000000000000000000003E";
+		};
+		"A1000000000000000000000E" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"A1000000000000000000000F" = {
+			"isa" = "PBXFrameworksBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"A10000000000000000000010" = {
+			"isa" = "PBXResourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"A1000000000000000000003D" = {
+			"isa" = "PBXNativeTarget";
+			"name" = "AirShareTests";
+			"productName" = "AirShareTests";
+			"productReference" = "A10000000000000000000004";
+			"productType" = "com.apple.product-type.bundle.unit-test";
+			"buildConfigurationList" = "A10000000000000000000034";
+			"buildPhases" = (
+				"A1000000000000000000000E",
+				"A1000000000000000000000F",
+				"A10000000000000000000010",
+			);
+			"buildRules" = (
+			);
+			"dependencies" = (
+				"A1000000000000000000003F",
+			);
+			"fileSystemSynchronizedGroups" = (
+				"A10000000000000000000002",
+			);
+		};
+		"A10000000000000000000046" = {
+			"isa" = "PBXProject";
+			"buildConfigurationList" = "A10000000000000000000020";
+			"mainGroup" = "A10000000000000000000006";
+			"productRefGroup" = "A10000000000000000000005";
+			"projectDirPath" = "";
+			"projectRoot" = "";
+			"targets" = (
+				"A1000000000000000000003C",
+				"A1000000000000000000003D",
+			);
+			"developmentRegion" = "en";
+			"knownRegions" = (
+				"en",
+				"Base",
+			);
+			"preferredProjectObjectVersion" = "77";
+			"attributes" = {
+				"LastUpgradeCheck" = "1600";
+				"TargetAttributes" = {
+					"A1000000000000000000003D" = {
+						"TestTargetID" = "A1000000000000000000003C";
+					};
+				};
+			};
+		};
+	};
+	"rootObject" = "A10000000000000000000046";
+}
