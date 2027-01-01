@@ -5,11 +5,13 @@ on:
     branches: [main, master]
     paths:
       - "desktop/**"
+      - "shared/**"
       - "metadata.json"
       - ".github/workflows/desktop-build.yml"
   pull_request:
     paths:
       - "desktop/**"
+      - "shared/**"
       - "metadata.json"
       - ".github/workflows/desktop-build.yml"
   workflow_dispatch:

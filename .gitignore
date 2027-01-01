@@ -8,3 +8,10 @@ app/build/
 /captures
 .externalNativeBuild
 .cxx
+xcuserdata/
+*.xcuserstate
+TestResults.xcresult/
+*.ipa
+*.mobileprovision
+*.p12
+*.p8
