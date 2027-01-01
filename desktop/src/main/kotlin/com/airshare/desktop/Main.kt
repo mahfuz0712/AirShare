@@ -1,65 +1,86 @@
 package com.airshare.desktop
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import java.io.File
+import javax.swing.JFileChooser
 
-fun main() = application {
-    Window(onCloseRequest = ::exitApplication, title = "Air Share Desktop") {
-        MaterialTheme {
-            Surface(modifier = Modifier.fillMaxSize()) {
-                DesktopHome()
+fun main() {
+    Link.start()
+    application {
+        Window(onCloseRequest = { Link.stop(); exitApplication() }, title = "Air Share Desktop") {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    DesktopHome()
+                }
             }
         }
     }
 }
 
+private fun chooseFiles(): List<File> {
+    val chooser = JFileChooser().apply {
+        isMultiSelectionEnabled = true
+        fileSelectionMode = JFileChooser.FILES_AND_DIRECTORIES
+    }
+    return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFiles.toList() else emptyList()
+}
+
 @Composable
 private fun DesktopHome() {
-    var status by remember { mutableStateOf("Ready. Choose a file to prepare a transfer.") }
-    var discovery by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(emptyList<File>()) }
+    var text by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = Modifier.fillMaxSize().padding(28.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("AIR SHARE", style = MaterialTheme.typography.headlineLarge)
-        Text("Offline peer-to-peer sharing", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
+        Text("Offline sharing over a shared hotspot or local network. No internet needed.")
+        Text("This computer: ${Link.addresses}")
+        Text(Link.status)
+        if (Link.busy) {
+            LinearProgressIndicator(progress = { Link.progress }, modifier = Modifier.fillMaxWidth())
+            Button(onClick = { Link.cancel() }) { Text("Cancel") }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = {
-                discovery = !discovery
-                status = if (discovery) {
-                    "LAN/hotspot discovery preview enabled. Bluetooth and Wi-Fi Direct adapters are not connected yet."
-                } else "Discovery stopped."
-            }) {
-                Text(if (discovery) "Stop discovery" else "Find nearby devices")
-            }
-            Button(onClick = { status = "File picker and sending flow are the next implementation step." }) {
-                Text("Send files")
+            Button(onClick = { picked = picked + chooseFiles() }) { Text("Add files or folders") }
+            OutlinedButton(onClick = { picked = emptyList() }) { Text("Clear") }
+        }
+        picked.forEach { Text(it.name) }
+        OutlinedTextField(text, { text = it }, label = { Text("Text message (optional)") }, modifier = Modifier.fillMaxWidth())
+        Text("Nearby devices", style = MaterialTheme.typography.titleMedium)
+        if (Link.devices.isEmpty()) Text("Searching... If a device is not listed, type its address below.")
+        Link.devices.forEach { d ->
+            Button(enabled = !Link.busy, onClick = { Link.send(d.host, d.port, picked, text) }) {
+                Text("Send to ${d.name} (${d.platform})")
             }
         }
-        Text(status, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(12.dp))
-        Text("Transport roadmap", style = MaterialTheme.typography.titleMedium)
-        Text("1. Bluetooth discovery adapter")
-        Text("2. Wi-Fi Direct / Wi-Fi P2P bulk transport")
-        Text("3. Temporary hotspot fallback")
-        Text("4. Optional existing-LAN fallback")
-        Text("This desktop foundation does not claim that native Bluetooth or Wi-Fi Direct is implemented.")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(address, { address = it }, label = { Text("Address, e.g. 192.168.43.20:47530") })
+            Button(enabled = !Link.busy && address.isNotBlank(), onClick = {
+                val host = address.substringBefore(':').trim()
+                val port = address.substringAfter(':', "47530").trim().toIntOrNull() ?: 47530
+                if (port in 1..65535) Link.send(host, port, picked, text)
+            }) { Text("Send") }
+        }
+    }
+
+    Link.question?.let { q ->
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(q.title) },
+            text = { Text(q.detail) },
+            confirmButton = { Button(onClick = { q.answer(true); Link.question = null }) { Text("OK / Accept") } },
+            dismissButton = { OutlinedButton(onClick = { q.answer(false); Link.question = null }) { Text("Reject / Close") } }
+        )
     }
 }

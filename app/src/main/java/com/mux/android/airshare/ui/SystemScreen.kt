@@ -75,6 +75,8 @@ private fun AppPanel() {
 @Composable
 private fun DevicePanel() {
     val c = Hud.colors
+    var link by remember { mutableStateOf(false) }
+    if (link) LinkScreen { link = false }
     HudPanel(Modifier.fillMaxWidth(), "THIS DEVICE") {
         HudText("NAME SHOWN ON OTHER RADARS", color = c.dim, size = 10.sp)
         HudField(AppSettings.deviceName, AppSettings.myName(), Modifier.fillMaxWidth().height(44.dp)) { AppSettings.deviceName = it.take(40) }
@@ -84,6 +86,8 @@ private fun DevicePanel() {
             Air.refreshRadio()
         }
         HudText("RECEIVED FILES ARE SAVED IN  Downloads / AirShare", color = c.dim, size = 10.sp)
+        Spacer(Modifier.height(6.dp))
+        HudButton("IPHONE / PC TRANSFER ▸", Modifier.fillMaxWidth().height(46.dp), KeyKind.ACCENT, fontSize = 13.sp) { link = true }
     }
 }
 
