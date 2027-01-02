@@ -4,9 +4,20 @@
     "version": "1.0.1",
     "description": "AirShare is a futuristic offline file-sharing app for Android. Powered by Google Nearby Connections, it enables fast, secure peer-to-peer transfers without internet or a shared Wi-Fi network. Featuring a sci-fi HUD interface, device discovery, transfer requests, and sharing history.  **No Internet. No Cables. Just Share.**",
     "ageRating": "3+",
-    "category": "Utilities",
+    "category": "Tools",
     "author": "Mohammad Mahfuz Rahman",
     "containsAds": false,
     "type": "app",
-    "isPaid": false
+    "isPaid": false,
+        "updateNotice": {
+        "1.0.1": "Metadata sync test: release notes loaded from metadata.json."
+    },
+    "systemRequirements": {
+        "supported": "Android 5.0 and above, Windows 10, Windows 11, Linux",
+        "cpu": "1 GHz or faster",
+        "gpu": "DirectX 9 compatible, OpenGL 2.0 compatible",
+        "ram": "2 GB",
+        "storage": "100 MB available",
+        "networkSpeed": "No internet required for core functionality, but optional for updates and cloud features"
+    }
 }
