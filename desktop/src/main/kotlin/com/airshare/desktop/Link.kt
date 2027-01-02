@@ -57,6 +57,13 @@ object Link {
 
     @Volatile
     private var session: Session? = null
+
+    @Volatile
+    private var cancelRequested = false
+
+    private fun checkCancelled() {
+        if (cancelRequested) throw java.io.IOException("Cancelled")
+    }
     private var server: ServerSocket? = null
     private val mdns = ArrayList<JmDNS>()
 
@@ -169,36 +176,49 @@ object Link {
         }
     }
 
-    fun send(host: String, port: Int, picked: List<File>, text: String) {
+    fun send(host: String, port: Int, picked: List<File>, text: String, expectedId: String? = null) {
         if (busy) return
         if (picked.isEmpty() && text.isBlank()) {
             status = "Choose files or type a text first"
             return
         }
         busy = true
+        cancelRequested = false
+        session = null
         status = "Preparing..."
         var current: Session? = null
         run("Sent") {
+            val used = HashSet<String>()
             val files = picked.flatMap { root ->
                 val base = root.absoluteFile.parentFile
                 root.walkTopDown().filter { it.isFile }.map { file ->
-                    val path = file.absoluteFile.relativeTo(base).invariantSeparatorsPath
+                    checkCancelled()
+                    val original = file.absoluteFile.relativeTo(base).invariantSeparatorsPath
                         .split('/').joinToString("/") { Protocol.safeName(it) }
+                    var path = original
+                    var copy = 1
+                    while (!used.add(path.lowercase())) {
+                        val cut = original.lastIndexOf('/') + 1
+                        path = original.substring(0, cut) + "${copy++}_" + original.substring(cut)
+                    }
                     Session.SendFile(
                         Protocol.FileMeta(path, file.length(), "application/octet-stream",
                             Crypto.sha256Hex(file.inputStream()))
                     ) { file.inputStream() }
                 }.toList()
             }
+            checkCancelled()
             val socket = Socket()
             socket.connect(InetSocketAddress(host, port), 10_000)
             current = Session(socket, identity, myName, platform)
             session = current
+            checkCancelled()
             ui { status = "Waiting for the receiver..." }
             current!!.send(files, text, object : Session.SendListener {
                 override fun confirmPeer(peer: Session.Peer): Boolean {
-                    if (trusted(peer.id)) return true
-                    val ok = ask(Question("Pair with ${peer.name}?", "Continue only if the other screen shows ${peer.code}"))
+                    val mismatch = expectedId?.length == 32 && expectedId != peer.id
+                    if (!mismatch && trusted(peer.id)) return true
+                    val ok = ask(Question(if (mismatch) "Different device answered: ${peer.name}" else "Pair with ${peer.name}?", "Continue only if the other screen shows ${peer.code}"))
                     if (ok) trust(peer.id)
                     return ok
                 }
@@ -233,6 +253,7 @@ object Link {
     }
 
     fun cancel() {
+        cancelRequested = true
         session?.cancel()
         question?.answer(false)
     }

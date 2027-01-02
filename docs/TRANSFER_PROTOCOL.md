@@ -66,7 +66,7 @@ First byte is the type.
 | data | S→R | files in order, chunks contiguous from the offset |
 | `fileEnd` | S→R | `i` |
 | `fileResult` | R→S | `i`, `ok` |
-| `done` | S→R, then R→S | |
+| `done` | S→R, then R→S | every file received and verified; the receiver may still be saving |
 | `cancel` | either | |
 
 Progress is computed locally by each side from bytes written or received. There is no progress message.
@@ -89,5 +89,7 @@ If one offer holds the same hash twice, only the first occurrence may resume. Re
 app restarts; iOS removes partial files older than seven days.
 
 ## 10. Timeouts and limits
-Handshake steps 15 s, receiver decision about 2 minutes, data inactivity about 60 s, one session at a time.
+Deadlines are wall-clock, not per read: handshake 15 s, offer 180 s, receiver decision 110 s, a stalled data
+write 180 s. One session at a time. A sender that tapped a discovered device asks again if a different
+`deviceId` answers.
 Data sent by an unauthenticated peer is limited to the 128-byte handshake frames and one `auth` frame.

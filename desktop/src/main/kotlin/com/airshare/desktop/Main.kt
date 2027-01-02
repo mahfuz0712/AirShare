@@ -60,7 +60,7 @@ private fun DesktopHome() {
         Text("Nearby devices", style = MaterialTheme.typography.titleMedium)
         if (Link.devices.isEmpty()) Text("Searching... If a device is not listed, type its address below.")
         Link.devices.forEach { d ->
-            Button(enabled = !Link.busy, onClick = { Link.send(d.host, d.port, picked, text) }) {
+            Button(enabled = !Link.busy, onClick = { Link.send(d.host, d.port, picked, text, d.id) }) {
                 Text("Send to ${d.name} (${d.platform})")
             }
         }

@@ -31,12 +31,13 @@ enum PathRules {
             view.append(c.value < 0x20 || c.value == 0x7f || c == "/" || forbidden.contains(c) ? "_" : c)
         }
         var s = String(view)
-        while s.hasSuffix(".") || s.hasSuffix(" ") { s.removeLast() }
         while s.utf8.count > 180 {
             let ext = (s as NSString).pathExtension
             let stem = (s as NSString).deletingPathExtension
             s = (!ext.isEmpty && ext.count <= 10 && !stem.isEmpty) ? String(stem.dropLast()) + "." + ext : String(s.dropLast())
         }
+        // trim after truncating, which can expose a trailing dot or space
+        while s.hasSuffix(".") || s.hasSuffix(" ") { s.removeLast() }
         if s.isEmpty { return "file" }
         return isValid(s) ? s : "_" + s
     }

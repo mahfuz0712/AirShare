@@ -37,7 +37,7 @@ fun LinkScreen(onClose: () -> Unit) {
                 HudPanel(Modifier.fillMaxWidth(), "TAP TO SEND") {
                     if (Link.devices.isEmpty()) HudText("SEARCHING...", color = c.dim, size = 11.sp)
                     for (d in Link.devices) {
-                        HudItem(Modifier.fillMaxWidth(), onClick = { Link.send(ctx, d.host, d.port) }) {
+                        HudItem(Modifier.fillMaxWidth(), onClick = { Link.send(ctx, d.host, d.port, d.id) }) {
                             HudText("${d.name} (${d.platform})", color = c.text, size = 13.sp)
                         }
                     }

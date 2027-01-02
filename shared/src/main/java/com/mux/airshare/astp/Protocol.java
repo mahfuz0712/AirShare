@@ -112,12 +112,15 @@ public final class Protocol {
         StringBuilder b = new StringBuilder();
         for (char c : name.toCharArray()) b.append(c < 0x20 || c == 0x7f || "\\/:*?\"<>|".indexOf(c) >= 0 ? '_' : c);
         String s = b.toString();
-        while (s.endsWith(".") || s.endsWith(" ")) s = s.substring(0, s.length() - 1);
         if (s.length() > 60) {
             int dot = s.lastIndexOf('.');
             String ext = dot > 0 && s.length() - dot <= 12 ? s.substring(dot) : "";
-            s = s.substring(0, 60 - ext.length()) + ext;
+            int cut = 60 - ext.length();
+            if (Character.isHighSurrogate(s.charAt(cut - 1))) cut--;
+            s = s.substring(0, cut) + ext;
         }
+        // trim after truncating, which can expose a trailing dot or space
+        while (s.endsWith(".") || s.endsWith(" ")) s = s.substring(0, s.length() - 1);
         if (s.isEmpty()) return "file";
         return validPath(s) ? s : "_" + s;
     }

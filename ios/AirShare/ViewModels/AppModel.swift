@@ -183,7 +183,7 @@ final class AppModel: ObservableObject {
                 let throttle = Throttle()
                 try await session.send(
                     files: outgoing, text: message,
-                    confirm: { peer in await self?.confirm(peer) ?? false },
+                    confirm: { found in await self?.confirm(found, expected: peer.id) ?? false },
                     accepted: { Task { @MainActor in self?.move(to: .transferring, "Sending…") } },
                     progress: { done, total in
                         if throttle.allows(done, total) { Task { @MainActor in self?.progress(done, total) } }
@@ -205,13 +205,15 @@ final class AppModel: ObservableObject {
         if let target = transfer?.target { send(to: target) }
     }
 
-    private func confirm(_ peer: PeerInfo) async -> Bool {
+    /// `expected` is the id that discovery advertised for the row the user tapped.
+    private func confirm(_ peer: PeerInfo, expected: String) async -> Bool {
         transfer?.peerName = peer.name
         transfer?.code = peer.code
-        if !trust.isTrusted(peer.id) {
+        let mismatch = expected.count == 32 && expected != peer.id
+        if mismatch || !trust.isTrusted(peer.id) {
             move(to: .confirming, "Compare the code with \(peer.name)")
             let ok = await ask(Question(
-                title: "Pair with \(peer.name)?",
+                title: mismatch ? "Different device answered: \(peer.name)" : "Pair with \(peer.name)?",
                 detail: "Continue only if the other screen shows \(peer.code).",
                 accept: "Codes match", answer: { _ in }))
             if !ok { return false }
@@ -272,7 +274,13 @@ final class AppModel: ObservableObject {
     }
 
     private func ask(_ q: Question) async -> Bool {
-        await withCheckedContinuation { done in
+        // Unanswered questions count as "no", like the 110 s limit on Android and desktop.
+        let expiry = Task { [weak self] in
+            try await Task.sleep(for: .seconds(110))
+            self?.dismissQuestion()
+        }
+        defer { expiry.cancel() }
+        return await withCheckedContinuation { done in
             var answered = false
             question = Question(title: q.title, detail: q.detail, accept: q.accept) { [weak self] value in
                 guard !answered else { return }

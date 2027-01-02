@@ -65,6 +65,13 @@ object Link {
 
     @Volatile
     private var session: Session? = null
+
+    @Volatile
+    private var cancelRequested = false
+
+    private fun checkCancelled() {
+        if (cancelRequested) throw java.io.IOException("Cancelled")
+    }
     private var lastReport = 0L
 
     private fun identity(app: Context) = Crypto.Identity.loadOrCreate(File(app.noBackupFilesDir, "astp-identity.key"))
@@ -269,7 +276,7 @@ object Link {
     }
 
     /** Sends what is selected on the SEND tab. */
-    fun send(ctx: Context, host: String, port: Int) {
+    fun send(ctx: Context, host: String, port: Int, expectedId: String? = null) {
         if (busy || Air.busy()) return
         val app = ctx.applicationContext
         val picked = Air.selection.toList()
@@ -279,6 +286,8 @@ object Link {
             return
         }
         busy = true
+        cancelRequested = false
+        session = null
         status = "PREPARING..."
         thread(isDaemon = true) {
             var peerName = host
@@ -292,6 +301,7 @@ object Link {
                     open().use { input ->
                         val buf = ByteArray(65536)
                         while (true) {
+                            checkCancelled()
                             val n = input.read(buf)
                             if (n < 0) break
                             size += n
@@ -304,16 +314,19 @@ object Link {
                     bytes += size
                     Session.SendFile(Protocol.FileMeta(name, size, item.mime.take(127), Crypto.sha256Hex(open()))) { open() }
                 }
+                checkCancelled()
                 val socket = Socket()
                 socket.connect(InetSocketAddress(host, port), 10_000)
                 val s = Session(socket, identity(app), AppSettings.myName(), "android")
                 session = s
+                checkCancelled()
                 main.post { status = "WAITING FOR THE RECEIVER..." }
                 s.send(files, text, object : Session.SendListener {
                     override fun confirmPeer(peer: Session.Peer): Boolean {
                         peerName = peer.name
-                        if (trusted(app, peer.id)) return true
-                        val ok = ask(LinkQuestion("PAIR WITH ${peer.name}?", "Continue only if the other screen shows ${peer.code}"))
+                        val mismatch = expectedId?.length == 32 && expectedId != peer.id
+                        if (!mismatch && trusted(app, peer.id)) return true
+                        val ok = ask(LinkQuestion(if (mismatch) "DIFFERENT DEVICE: ${peer.name}" else "PAIR WITH ${peer.name}?", "Continue only if the other screen shows ${peer.code}"))
                         if (ok) trust(app, peer.id)
                         return ok
                     }
@@ -332,6 +345,7 @@ object Link {
     }
 
     fun cancel() {
+        cancelRequested = true
         session?.cancel()
         question?.answer(false)
     }

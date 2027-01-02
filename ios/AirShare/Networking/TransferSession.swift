@@ -158,7 +158,7 @@ final class TransferSession: @unchecked Sendable {
                             throw ASTPError.protocolViolation("file changed while sending")
                         }
                         let frame = Wire.dataFrame(index: index, offset: offset, bytes: bytes)
-                        try await channel.deadline(60) { try await channel.send(frame) }
+                        try await channel.deadline(180) { try await channel.send(frame) }
                         offset += Int64(bytes.count)
                         sent += Int64(bytes.count)
                         progress(sent, offer.totalSize)

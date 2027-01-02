@@ -8,6 +8,10 @@ import java.security.KeyPair;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.*;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
@@ -19,6 +23,23 @@ import javax.crypto.spec.SecretKeySpec;
  */
 public final class Session {
     private static final int T_CONTROL = 1, T_DATA = 2;
+    private static final int HANDSHAKE_SECONDS = 15, OFFER_SECONDS = 180, STALL_SECONDS = 180;
+    private static final ScheduledThreadPoolExecutor TIMER = new ScheduledThreadPoolExecutor(1, new ThreadFactory() {
+        @Override public Thread newThread(Runnable r) {
+            Thread t = new Thread(r, "astp-timer");
+            t.setDaemon(true);
+            return t;
+        }
+    });
+
+    /** Closes the socket after [seconds] unless cancelled; this unblocks any read or write. */
+    private ScheduledFuture<?> deadline(int seconds) {
+        return TIMER.schedule(new Runnable() {
+            @Override public void run() {
+                close();
+            }
+        }, seconds, TimeUnit.SECONDS);
+    }
 
     public static final class Peer {
         public final String id, name, platform, code;
@@ -88,6 +109,8 @@ public final class Session {
 
     public void cancel() {
         cancelled = true;
+        // The write lock may be held by a stalled data write, so closing must not depend on it.
+        deadline(2);
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
@@ -237,7 +260,9 @@ public final class Session {
 
     public void send(final List<SendFile> files, String text, SendListener listener) throws IOException {
         try {
+            ScheduledFuture<?> limit = deadline(HANDSHAKE_SECONDS);
             Peer peer = handshake(true);
+            limit.cancel(false);
             socket.setSoTimeout(0);
             if (!listener.confirmPeer(peer)) throw new Cancelled("you");
             List<Protocol.FileMeta> metas = new ArrayList<>();
@@ -291,7 +316,9 @@ public final class Session {
                             int n = src.read(frame, 13, (int) Math.min(Protocol.CHUNK, meta.size - off));
                             if (n < 0) throw new IOException("file changed while sending: " + meta.path);
                             ByteBuffer.wrap(frame).put((byte) T_DATA).putInt(i).putLong(off);
+                            ScheduledFuture<?> stall = deadline(STALL_SECONDS);
                             writeSecure(frame, 13 + n);
+                            stall.cancel(false);
                             off += n;
                             sent += n;
                             listener.update(sent, total);
@@ -321,6 +348,15 @@ public final class Session {
         }
     }
 
+    /** Hands every verified file to the app; files completed before an interruption are kept. */
+    private static void deliver(File[] verified, Protocol.Offer offer, ReceiveListener listener) throws IOException {
+        for (int i = 0; i < verified.length; i++) {
+            if (verified[i] == null || !verified[i].exists()) continue;
+            listener.received(verified[i], offer.files.get(i));
+            verified[i].delete();
+        }
+    }
+
     private static void skip(InputStream in, long n) throws IOException {
         while (n > 0) {
             long k = in.skip(n);
@@ -337,9 +373,13 @@ public final class Session {
     /** @param partialDir app-private directory that keeps unfinished files so a retry can resume. */
     public void receive(File partialDir, ReceiveListener listener) throws IOException {
         try {
+            ScheduledFuture<?> limit = deadline(HANDSHAKE_SECONDS);
             Peer peer = handshake(false);
-            socket.setSoTimeout(180_000);
+            limit.cancel(false);
+            socket.setSoTimeout(OFFER_SECONDS * 1000);
+            limit = deadline(OFFER_SECONDS);
             Protocol.Offer offer = Protocol.Offer.fromJson(expect("offer"));
+            limit.cancel(false);
             if (!listener.approve(peer, offer)) {
                 control(Json.obj("t", "reject"));
                 return;
@@ -362,51 +402,66 @@ public final class Session {
             socket.setSoTimeout(60_000);
             control(Json.obj("t", "accept", "offsets", offsets));
 
-            for (int i = 0; i < n; i++) {
-                Protocol.FileMeta meta = offer.files.get(i);
-                long off = (Long) offsets.get(i);
-                MessageDigest digest = Crypto.digest();
-                try (RandomAccessFile file = new RandomAccessFile(parts[i], "rw")) {
-                    file.setLength(off);
-                    byte[] buf = new byte[65536];
-                    for (long left = off; left > 0; ) {
-                        int r = file.read(buf, 0, (int) Math.min(buf.length, left));
-                        if (r < 0) throw new EOFException();
-                        digest.update(buf, 0, r);
-                        left -= r;
-                    }
-                    got += off;
-                    while (true) {
-                        byte[] f = readSecure();
-                        if (f.length > 13 && f[0] == T_DATA) {
-                            ByteBuffer h = ByteBuffer.wrap(f, 1, 12);
-                            int index = h.getInt();
-                            long at = h.getLong();
-                            int len = f.length - 13;
-                            if (index != i || at != off || len > Protocol.MAX_CHUNK || off + len > meta.size)
-                                throw new IOException("bad data chunk");
-                            file.write(f, 13, len);
-                            digest.update(f, 13, len);
-                            off += len;
-                            got += len;
-                            listener.update(got, total);
-                        } else {
-                            Map<String, Object> m = parse(f);
-                            if ("cancel".equals(m.get("t"))) throw new Cancelled("the sender");
-                            if (!"fileEnd".equals(m.get("t")) || !Long.valueOf(i).equals(m.get("i")) || off != meta.size)
-                                throw new IOException("unexpected message");
-                            break;
+            File[] verified = new File[n];
+            try {
+                for (int i = 0; i < n; i++) {
+                    Protocol.FileMeta meta = offer.files.get(i);
+                    long off = (Long) offsets.get(i);
+                    MessageDigest digest = Crypto.digest();
+                    try (RandomAccessFile file = new RandomAccessFile(parts[i], "rw")) {
+                        file.setLength(off);
+                        byte[] buf = new byte[65536];
+                        for (long left = off; left > 0; ) {
+                            int r = file.read(buf, 0, (int) Math.min(buf.length, left));
+                            if (r < 0) throw new EOFException();
+                            digest.update(buf, 0, r);
+                            left -= r;
+                        }
+                        got += off;
+                        while (true) {
+                            byte[] f = readSecure();
+                            if (f.length > 13 && f[0] == T_DATA) {
+                                ByteBuffer h = ByteBuffer.wrap(f, 1, 12);
+                                int index = h.getInt();
+                                long at = h.getLong();
+                                int len = f.length - 13;
+                                if (index != i || at != off || len > Protocol.MAX_CHUNK || off + len > meta.size)
+                                    throw new IOException("bad data chunk");
+                                file.write(f, 13, len);
+                                digest.update(f, 13, len);
+                                off += len;
+                                got += len;
+                                listener.update(got, total);
+                            } else {
+                                Map<String, Object> m = parse(f);
+                                if ("cancel".equals(m.get("t"))) throw new Cancelled("the sender");
+                                if (!"fileEnd".equals(m.get("t")) || !Long.valueOf(i).equals(m.get("i")) || off != meta.size)
+                                    throw new IOException("unexpected message");
+                                break;
+                            }
                         }
                     }
+                    boolean ok = Crypto.hex(digest.digest()).equals(meta.sha256);
+                    if (ok) {
+                        // set aside: a later file with the same content reuses the partial name
+                        verified[i] = new File(partialDir, parts[i].getName() + ".done" + i);
+                        verified[i].delete();
+                        if (!parts[i].renameTo(verified[i])) throw new IOException("storage error");
+                    } else {
+                        parts[i].delete();
+                    }
+                    control(Json.obj("t", "fileResult", "i", i, "ok", ok));
+                    if (!ok) throw new IOException("integrity check failed: " + meta.path);
                 }
-                boolean ok = Crypto.hex(digest.digest()).equals(meta.sha256);
-                if (ok) listener.received(parts[i], meta);
-                parts[i].delete();
-                control(Json.obj("t", "fileResult", "i", i, "ok", ok));
-                if (!ok) throw new IOException("integrity check failed: " + meta.path);
+            } catch (IOException e) {
+                deliver(verified, offer, listener);
+                throw e;
             }
             expect("done");
             control(Json.obj("t", "done"));
+            close();
+            // Copying can take minutes (Android MediaStore), so it happens with the network finished.
+            deliver(verified, offer, listener);
         } catch (GeneralSecurityException e) {
             throw new IOException("secure handshake failed", e);
         } catch (IOException e) {
