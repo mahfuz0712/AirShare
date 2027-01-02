@@ -15,7 +15,7 @@ struct AirShareApp: App {
                     // "Open in Air Share" from another app's share sheet.
                     if url.isFileURL { model.add([url], removeSource: url.path.contains("/Inbox/")) }
                 }
-                .onChange(of: phase) { _, value in
+                .onChange(of: phase, initial: true) { _, value in
                     if value == .active { model.setActive(true) }
                     if value == .background { model.setActive(false) }
                 }

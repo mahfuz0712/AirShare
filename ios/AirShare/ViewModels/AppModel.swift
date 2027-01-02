@@ -86,6 +86,7 @@ final class AppModel: ObservableObject {
     // MARK: Radios
 
     func setActive(_ value: Bool) {
+        guard value != active else { return }
         active = value
         refreshRadios()
     }

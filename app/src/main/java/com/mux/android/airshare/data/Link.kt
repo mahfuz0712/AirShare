@@ -59,6 +59,10 @@ object Link {
     private var discovery: NsdManager.DiscoveryListener? = null
     private var resolving = false
 
+    /** Only receive while the page that can show the ACCEPT / REJECT question is on screen. */
+    @Volatile
+    private var pageOpen = false
+
     @Volatile
     private var session: Session? = null
     private var lastReport = 0L
@@ -73,6 +77,7 @@ object Link {
     }
 
     fun open(ctx: Context) {
+        pageOpen = true
         if (server != null) return
         val app = ctx.applicationContext
         try {
@@ -105,6 +110,7 @@ object Link {
     }
 
     fun close(ctx: Context) {
+        pageOpen = false
         if (busy) return
         val nsd = ctx.applicationContext.getSystemService(Context.NSD_SERVICE) as NsdManager
         registration?.let { runCatching { nsd.unregisterService(it) } }
@@ -213,7 +219,7 @@ object Link {
     }
 
     private fun incoming(app: Context, socket: Socket) {
-        if (busy || Air.busy()) {
+        if (!pageOpen || !AppSettings.visible || busy || Air.busy()) {
             socket.close()
             return
         }
