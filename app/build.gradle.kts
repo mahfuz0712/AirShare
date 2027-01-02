@@ -55,6 +55,9 @@ android {
         }
     }
 
+    // ASTP transfer core, shared with the desktop app
+    sourceSets["main"].java.srcDir("../shared/src/main/java")
+
     buildTypes {
         release {
             isMinifyEnabled = false

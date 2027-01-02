@@ -1,11 +1,36 @@
 # Air Share
 
-Sci-fi HUD styled **offline file sharing** for Android 5.0 (API 21) and newer - ShareIt style, not LocalSend style:
-the two phones do **not** need to be on the same Wi-Fi network (or any network). Both just run Air Share.
+Sci-fi HUD styled **offline file sharing** for Android 5.0+, iOS 17+, Windows, macOS and Linux. No internet or cloud.
+Two Android phones (or two Apple devices) need no network at all; mixed pairs share a hotspot or Wi-Fi network.
 
 Package `com.mux.android.airshare` - Version: see `metadata.json`
 
-## How it works
+## Platforms
+| Platform | App | Transport |
+|---|---|---|
+| Android | `app/` | Nearby Connections (Android↔Android); ASTP for iPhone and PC (SYS tab → IPHONE / PC TRANSFER) |
+| iOS | [`ios/`](ios/README.md) | ASTP |
+| Windows, macOS, Linux | [`desktop/`](desktop/README.md) | ASTP |
+
+## Compatibility
+"Build verified" means it compiles in CI. No combination has been tested between two physical devices.
+
+| Pair | Status | Connection |
+|---|---|---|
+| Android ↔ Android | Implemented (existing Nearby path, unchanged) | Automatic |
+| Android ↔ iOS | Protocol interop tested on one machine (Swift↔Java). Requires physical-device testing | User-assisted: one hotspot or LAN |
+| Android ↔ Windows / macOS / Linux | Same Java core on both ends. Requires physical-device testing | User-assisted |
+| iOS ↔ iOS | Loopback tests only. Requires physical-device testing | Automatic (Apple peer-to-peer) |
+| iOS ↔ macOS | Requires physical-device testing | User-assisted (the desktop app does not use Apple peer-to-peer) |
+| iOS ↔ Windows / Linux | Protocol interop tested. Requires physical-device testing | User-assisted |
+| Windows ↔ macOS, Windows ↔ Linux, macOS ↔ Linux | Java core tested on Linux. Requires testing across computers | User-assisted |
+
+"User-assisted" means: turn on a hotspot on one phone (or use any Wi-Fi network), join it from the other device,
+then pick the device from the list or type its address. No internet or mobile data is used.
+Wi-Fi Direct and automatic hotspot creation are available only on the Android↔Android path.
+Desktop and Android do not yet implement BLE discovery for ASTP.
+
+## How it works (Android ↔ Android)
 - Built on Google **Nearby Connections**: phones find each other over **Bluetooth / BLE**, then Android moves the
   transfer to **Wi-Fi Direct or a temporary hotspot** for speed (Bluetooth stays as the fallback). All traffic is encrypted.
 - **Receiver**: opens the *RECV* tab (visible while the app is open) -> shows up on other phones' radar under their name.

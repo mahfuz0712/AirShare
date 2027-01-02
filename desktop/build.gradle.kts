@@ -18,15 +18,21 @@ kotlin {
     jvmToolchain(17)
 }
 
+// ASTP transfer core, shared with the Android app
+sourceSets["main"].java.srcDir("../shared/src/main/java")
+
 dependencies {
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
+    // Bonjour / mDNS discovery, compatible with Apple's and Android's
+    implementation("org.jmdns:jmdns:3.5.12")
 }
 
 compose.desktop {
     application {
         mainClass = "com.airshare.desktop.MainKt"
         nativeDistributions {
+            modules("java.naming", "jdk.crypto.ec")
             targetFormats(
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi,
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Dmg,

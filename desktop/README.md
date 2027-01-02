@@ -45,4 +45,7 @@ Use JDK 17 and Gradle 8.9:
 - macOS: `gradle -p desktop packageDmg`
 - Linux: `gradle -p desktop packageDeb`
 
-The desktop UI foundation is not yet a completed P2P transfer client. Native Bluetooth discovery, Wi-Fi Direct/platform P2P adapters, hotspot fallback, secure pairing and end-to-end transfer remain future implementation work.
+The desktop app sends and receives with ASTP ([protocol](../docs/TRANSFER_PROTOCOL.md)) over a hotspot or local
+network: mDNS discovery, manual address, code pairing, approval, folders, resume and cancel. Received files go to
+`Downloads/AirShare`. Allow it through the firewall when asked (TCP 47530, UDP 5353).
+Not implemented: Bluetooth discovery, Wi-Fi Direct, automatic hotspot, history screen.
